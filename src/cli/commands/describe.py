@@ -1,7 +1,7 @@
 """statcan describe — machine-readable description of the CLI for agents."""
 
 import json
-from typing import Any, Dict, List
+from typing import Any, Dict, List, get_args, get_origin
 
 import click
 import typer
@@ -16,11 +16,23 @@ _WORKFLOW = [
 ]
 
 
+def _type_name(p: click.Parameter) -> str:
+    # Newer Typer records the annotation instead of a Click parameter type.
+    # Keep the same labels, including the item type of variadic arguments.
+    descriptor = getattr(p, "type_descriptor", None)
+    if descriptor is None:
+        return p.type.name
+    annotation = descriptor.annotation
+    if get_origin(annotation) is list and (items := get_args(annotation)):
+        annotation = items[0]
+    return click.types.convert_type(annotation).name
+
+
 def _param(p: click.Parameter) -> Dict[str, Any]:
     info: Dict[str, Any] = {
         "name": p.name,
         "kind": p.param_type_name,  # "argument" or "option" (Typer's classes aren't click.Option subclasses)
-        "type": p.type.name,
+        "type": _type_name(p),
         "required": p.required,
         "multiple": bool(getattr(p, "multiple", False) or p.nargs == -1),
     }

@@ -195,7 +195,16 @@ def test_describe_lists_commands_options_and_exit_codes():
     download = next(c for c in d["commands"] if c["name"] == "download")
     key = next(p for p in download["params"] if p["name"] == "key")
     assert key["flags"] == ["--key"]
-    assert any(p["name"] == "json_mode" for p in d["global_options"])
+    # Older Typer versions use either Click labels or Python type names.
+    assert key["type"] in {"text", "str"}
+    last = next(p for p in download["params"] if p["name"] == "last")
+    assert last["type"] in {"integer", "int"}
+    json_mode = next(p for p in d["global_options"] if p["name"] == "json_mode")
+    assert json_mode["type"] == "boolean"
+    vector = next(c for c in d["commands"] if c["name"] == "vector")
+    ids = next(p for p in vector["params"] if p["name"] == "vector_ids")
+    assert ids["type"] == key["type"]
+    assert ids["multiple"] is True
     assert d["contract"]["exit_codes"]["6"]["name"] == "empty"
 
 
