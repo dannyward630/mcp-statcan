@@ -1,9 +1,10 @@
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from ..models.api_models import CodeSetsInput
-from ..util.registry import READ_ONLY, ToolRegistry
 from .client import make_get_request
+
+if TYPE_CHECKING:
+    from ..util.registry import ToolRegistry
 
 # Code sets rarely change; cache them like the cube list (1 hour)
 _CODE_SETS_TTL_SECONDS = 3600.0
@@ -31,8 +32,12 @@ def _matches(entry: Dict[str, Any], search: str) -> bool:
     return any(needle in str(v).casefold() for v in entry.values() if v is not None)
 
 
-def register_metadata_tools(registry: ToolRegistry):
+def register_metadata_tools(registry: "ToolRegistry"):
     """Register metadata-related API tools with the MCP server."""
+
+    # The CLI also uses _fetch_code_sets through the WDS structure fallback.
+    from ..models.api_models import CodeSetsInput
+    from ..util.registry import READ_ONLY
 
     @registry.tool(annotations=READ_ONLY)
     async def get_code_sets(code_sets_input: CodeSetsInput) -> Dict[str, Any]:

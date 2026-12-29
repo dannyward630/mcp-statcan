@@ -24,15 +24,6 @@ _default_db_dir = os.path.join(_real_home(), ".statcan-mcp")
 _default_db_path = os.path.join(_default_db_dir, "statcan_data.db")
 DB_FILE = os.environ.get("STATCAN_DB_FILE", _default_db_path)
 
-# Best-effort directory creation at import time.
-# get_db_connection() also does this defensively at connection time.
-_db_parent = os.path.dirname(DB_FILE)
-if _db_parent:
-    try:
-        os.makedirs(_db_parent, exist_ok=True)
-    except OSError:
-        pass  # Will be retried (with a real error) at connection time
-
 # API configuration
 BASE_URL = "https://www150.statcan.gc.ca/t1/wds/rest"
 TIMEOUT_SMALL = 30.0  # For simple queries

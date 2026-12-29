@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 import typer
 from rich.progress import Progress
 
-from ...api.sdmx.sdmx_tools import fetch_sdmx_vector_rows
+from ...api.sdmx.fetch import fetch_sdmx_vector_rows
 from ..contract import CLIError, ExitCode, handle_errors
 from ..output import err_console, normalize_vector_id, summarize_rows, write_output
 

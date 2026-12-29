@@ -5,9 +5,8 @@ from .. import config
 def get_db_connection() -> sqlite3.Connection:
     """Establishes a connection to the SQLite database.
 
-    Ensures the parent directory exists before connecting, so this works
-    regardless of whether config.py's import-time makedirs ran successfully
-    (e.g. in sandboxed MCP launchers or environments with altered HOME).
+    Create the database directory on first connection so commands that
+    only import the configuration do not create it.
 
     Raises sqlite3.OperationalError with the actual DB path in the message
     so failures are easy to diagnose in MCP tool error responses.

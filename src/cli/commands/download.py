@@ -5,7 +5,7 @@ from typing import Optional
 
 import typer
 
-from ...api.sdmx.sdmx_tools import fetch_sdmx_rows
+from ...api.sdmx.fetch import fetch_sdmx_rows
 from ...config import SDMX_BASE_URL
 from ..contract import CLIError, ExitCode, emit_success, handle_errors, state
 from ..output import err_console, normalize_product_id, summarize_rows, write_output
