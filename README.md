@@ -134,6 +134,10 @@ statcan describe                                                  # machine-read
 
 ### Hosted server (Option 1)
 
+Agent-friendly setup and tool guidance is available at [/llms.txt](https://mcp-statcan.com/llms.txt).
+Retired `/files/sdmx/` export links return `410 Gone`. For CSV data, call
+`get_sdmx_data` with `format="csv"` through the MCP endpoint.
+
 **Claude Desktop** — Settings → Connectors → Add Custom Connector
 - Name: `mcp-statcan`
 - URL: `https://mcp-statcan.com/mcp`

@@ -26,12 +26,53 @@ from typing import Optional
 _access_logger = logging.getLogger("statcan.access")
 
 
+_MAPLE_LEAF_ICON_URL = (
+    "https://raw.githubusercontent.com/Aryan-Jhaveri/mcp-statcan/main/assets/logo.svg"
+)
+_LLMS_TXT = """# Statistics Canada MCP Server
+
+> Search and retrieve Canadian statistics from Statistics Canada's WDS and SDMX APIs.
+
+The hosted Streamable HTTP endpoint is <https://mcp-statcan.com/mcp/>.
+No API key is required.
+
+## Connect
+
+Hosted Claude Code: `claude mcp add statcan --transport http https://mcp-statcan.com/mcp/`
+
+Local stdio: `uvx statcan-mcp-server`
+
+## Find and fetch data
+
+1. Call `search_cubes_by_title` to find the table's `productId` and `key_template`.
+2. Call `get_sdmx_structure` to look up dimension codes.
+3. Build a dot-separated key in dimension order, leaving a dimension empty for all codes.
+4. Call `get_sdmx_data` with the `productId` and key. Use `format="csv"` for CSV output.
+
+## Default tools
+
+- `search_cubes_by_title`: find tables by title keywords.
+- `get_sdmx_structure`: look up dimensions and their codes.
+- `get_sdmx_data`: fetch observations or query them with SQL.
+- `get_series_info`: look up series metadata, coordinates, and keys.
+- `get_changes`: check released tables or new observations for a series.
+
+## Known pitfalls
+
+- `lastNObservations` with `startPeriod` or `endPeriod` gives HTTP 406. Use a count or a period range.
+- The legacy `get_cube_metadata` tool does not return `vectorIds`. Use SDMX dimension codes
+  and a key to fetch observations.
+
+[Repository and setup guide](https://github.com/Aryan-Jhaveri/mcp-statcan)
+"""
+
+
 # Maple leaf flag icon advertised in serverInfo.icons on every initialize response.
 # In mcp SDK v1.x this required a private-API monkey-patch on ServerSession
 # (no public API for icons). Since mcp v2.x, `Server(icons=...)` and
 # `Tool/Prompt(icons=...)` accept Icon objects directly, so the patch is gone.
 _SERVER_ICONS = [
-    Icon(src="https://raw.githubusercontent.com/Aryan-Jhaveri/mcp-statcan/main/assets/logo.svg", mime_type="image/svg+xml", sizes=["any"]),
+    Icon(src=_MAPLE_LEAF_ICON_URL, mime_type="image/svg+xml", sizes=["any"]),
     Icon(src="https://raw.githubusercontent.com/Aryan-Jhaveri/mcp-statcan/main/assets/logo-512.png", mime_type="image/png", sizes=["512x512"]),
     Icon(src="https://raw.githubusercontent.com/Aryan-Jhaveri/mcp-statcan/main/assets/logo-48.png", mime_type="image/png", sizes=["48x48"]),
 ]
@@ -220,7 +261,7 @@ def _run_http(host: str, port: int):
         from starlette.applications import Starlette
         from starlette.middleware.cors import CORSMiddleware
         from starlette.requests import Request
-        from starlette.responses import JSONResponse, Response
+        from starlette.responses import JSONResponse, RedirectResponse, Response
         from starlette.routing import Mount, Route
     except ImportError as e:
         print(f"HTTP transport requires uvicorn and starlette: {e}", file=sys.stderr)
@@ -265,11 +306,33 @@ def _run_http(host: str, port: int):
                 "Disallow: /mcp/\n"
                 "Allow: /\n"
                 "Allow: /health\n"
+                "Allow: /llms.txt\n"
                 "Allow: /.well-known/\n"
                 "Crawl-delay: 10\n"
             ),
             media_type="text/plain",
         )
+
+    async def retired_sdmx_export(request: Request) -> JSONResponse:
+        """Point clients with retired CSV links to the current MCP tools."""
+        return JSONResponse(
+            {
+                "error": (
+                    "The CSV export endpoint was removed. Use get_sdmx_data or "
+                    "the legacy query_sdmx tool to fetch observations."
+                ),
+                "endpoint": "/mcp/",
+            },
+            status_code=410,
+        )
+
+    async def favicon(request: Request) -> RedirectResponse:
+        """Redirect browsers to the maple-leaf icon advertised by MCP."""
+        return RedirectResponse(_MAPLE_LEAF_ICON_URL, status_code=302)
+
+    async def llms_txt(request: Request) -> Response:
+        """Serve the hosted MCP quick-start as plain text."""
+        return Response(_LLMS_TXT, media_type="text/plain")
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
@@ -310,6 +373,9 @@ def _run_http(host: str, port: int):
             Route("/", landing_page),
             Route("/health", health),
             Route("/robots.txt", robots_txt),
+            Route("/files/sdmx/{path:path}", retired_sdmx_export),
+            Route("/favicon.ico", favicon),
+            Route("/llms.txt", llms_txt),
             Route("/.well-known/mcp.json", well_known_mcp),
             Mount("/mcp", app=handle_mcp),
             *oauth_routes,
